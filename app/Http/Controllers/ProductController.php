@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreProductRequest;
 use App\Models\Product;
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Request;
 use Inertia\Inertia;
 
 class ProductController extends Controller
@@ -15,7 +17,23 @@ class ProductController extends Controller
     public function index()
     {
         return Inertia::render('Products/Index', [
-            'products' => Product::all()
+            'products' => Product::query()
+                ->when(Request::input('search'), function ($query, $search) {
+                    $query->where('name', 'like', "%{$search}%");
+                })
+                ->latest()
+                ->paginate(10)
+                ->withQueryString()
+                ->through(fn($product) => [ // This "transforms" each product
+                    'id' => $product->id,
+                    'name' => $product->name,
+                    'price' => $product->price,
+                    'stock_quantity' => $product->stock_quantity,
+                    'can' => [
+                        'delete' => Gate::authorize('delete', $product),
+                    ]
+                ]),
+            'filters' => Request::only(['search', 'page'])
         ]);
     }
 
@@ -24,7 +42,7 @@ class ProductController extends Controller
      */
     public function create()
     {
-        return Inertia::render('Products/Create');
+        return Inertia::render('Products/CreateEdit');
     }
 
     /**
@@ -50,15 +68,19 @@ class ProductController extends Controller
      */
     public function edit(Product $product)
     {
-        //
+        return Inertia::render('Products/CreateEdit', [
+            'product' => $product
+        ]);
     }
 
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, Product $product)
+    public function update(StoreProductRequest $request, Product $product)
     {
-        //
+        $product->update($request->validated());
+
+        return redirect()->route('products.index')->with('message', 'Product added!');
     }
 
     /**
@@ -66,6 +88,10 @@ class ProductController extends Controller
      */
     public function destroy(Product $product)
     {
-        //
+        Gate::authorize('delete', $product);
+
+        $product->delete();
+
+        return redirect()->route('products.index')->with('message', 'Product deleted successfully');
     }
 }

@@ -4,18 +4,34 @@ import PrimaryButton from "@/Components/PrimaryButton";
 import TextInput from "@/Components/TextInput";
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout";
 import { Head, useForm } from "@inertiajs/react";
+import { useState } from "react";
 
-export default function Create() {
+export default function Create({ product }) {
     // This hook manages the state for us!
-    const { data, setData, post, processing, errors } = useForm({
+    const { data, setData, post, patch, processing, errors } = useForm({
         name: "",
         description: "",
         price: "",
         stock_quantity: "",
     });
 
+    useState(() => {
+        if (product) {
+            setData("name", product.name);
+            setData("description", product.description);
+            setData("price", product.price);
+            setData("stock_quantity", product.stock_quantity);
+        }
+    }, [product]);
+
     const submit = (e) => {
         e.preventDefault();
+
+        if (product) {
+            patch(route("products.update", product.id));
+            return;
+        }
+
         // This hits the 'store' method in our ProductController
         post(route("products.store"));
     };
